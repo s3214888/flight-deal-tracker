@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>清艙機票雷達｜價格趨勢 & 距出發日降價分析</title>
+  <meta name="description" content="每日自動追蹤 LINE 社群清艙機票最新促銷、航線價格趨勢與距出發日降價幅度" />
+  <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="清艙機票雷達" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem("fdr_theme") || "light";
+      document.documentElement.setAttribute("data-theme", saved);
+      var m = document.getElementById("metaThemeColor");
+      if (m) m.setAttribute("content", saved === "dark" ? "#0b1120" : "#ffffff");
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <!-- Passcode Auth Overlay (GitHub Pages Encrypted Mode) -->
+  <div id="authOverlay" class="auth-overlay" style="display:none;">
+    <div class="auth-card">
+      <div class="auth-top-row">
+        <span class="badge-mode">AES-256 加密保護</span>
+        <button type="button" class="btn btn-theme btn-sm" id="btnAuthTheme">🌙 深色</button>
+      </div>
+      <div class="auth-logo">✈️</div>
+      <h2>清艙機票雷達</h2>
+      <p class="auth-sub">親友專屬機票趨勢與降價報表<br>請輸入通行碼以解密瀏覽</p>
+      <form id="authForm" class="auth-form" autocomplete="on">
+        <input
+          type="password"
+          id="authInput"
+          class="auth-input"
+          placeholder="請輸入通行碼"
+          autocomplete="current-password"
+          required
+        />
+        <label class="checkbox-row auth-remember">
+          <input type="checkbox" id="authRemember" checked />
+          在此裝置記住通行碼（下次開啟免重打）
+        </label>
+        <div id="authError" class="auth-error" style="display:none;"></div>
+        <button type="submit" class="btn btn-primary auth-submit" id="authSubmitBtn">🔓 解鎖進入報表</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="appShell" style="display:none;">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">✈️</div>
+        <div>
+          <h1>清艙機票雷達 <span class="badge-mode" id="modeBadge">載入中...</span></h1>
+          <p class="subtitle">追蹤「台灣の日韓清艙機票」＆「馬上飛 高雄+台中出發清艙機票」每日清艙價格與降價規律</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <div class="meta-item">
+          <span class="meta-label">資料涵蓋期間</span>
+          <strong id="metaDateRange">--</strong>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">最後更新時間</span>
+          <strong id="metaUpdatedAt">--</strong>
+        </div>
+        <button class="btn btn-theme" id="btnToggleTheme" title="切換明亮 / 深色介面">🌙 深色介面</button>
+        <button class="btn btn-accent" id="btnInstallPwa" style="display:none;">📲 安裝成 App</button>
+        <button class="btn btn-secondary" id="btnLogout" style="display:none;" title="登出並鎖定報表">🔒 登出</button>
+        <div class="local-actions" id="localActions" style="display:none;">
+          <button class="btn btn-primary" id="btnCrawlLatest">⚡ 立即抓取</button>
+          <button class="btn btn-secondary" id="btnBackfill">⏪ 安全回抓歷史</button>
+          <button class="btn btn-accent" id="btnSyncGithub">☁️ 同步 GitHub</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast / Status Banner -->
+    <div id="statusBanner" class="status-banner" style="display:none;"></div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">純機票清艙紀錄</div>
+        <div class="kpi-value" id="kpiFlightCount">--</div>
+        <div class="kpi-sub" id="kpiDealSub">含機+酒 / 團體分流</div>
+      </div>
+      <div class="kpi-card kpi-highlight">
+        <div class="kpi-label">目前歷史最低純機票</div>
+        <div class="kpi-value text-emerald" id="kpiCheapest">--</div>
+        <div class="kpi-sub" id="kpiCheapestSub">--</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">同出發日逼近降價比例</div>
+        <div class="kpi-value text-sky" id="kpiDropRatio">--</div>
+        <div class="kpi-sub" id="kpiDropCountSub">--</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">降價班次平均跌幅</div>
+        <div class="kpi-value text-amber" id="kpiAvgDrop">--</div>
+        <div class="kpi-sub" id="kpiMaxDropSub">--</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="deals">🔥 最新促銷清單</button>
+      <button class="tab-btn" data-tab="decay">📉 距出發日降價分析</button>
+      <button class="tab-btn" data-tab="routes">📈 航線價格趨勢</button>
+      <button class="tab-btn" data-tab="system">⚙️ 抓取紀錄與檢視</button>
+    </nav>
+
+    <!-- TAB 1: Latest Deals -->
+    <section id="tab-deals" class="tab-panel active">
+      <div class="card filter-card">
+        <div class="chip-row">
+          <span class="filter-label">商品類型：</span>
+          <button class="chip active" data-type="flight">✈️ 純機票</button>
+          <button class="chip" data-type="package">🏨 機+酒</button>
+          <button class="chip" data-type="tour">🚌 團體一口價</button>
+          <button class="chip" data-type="all">全部</button>
+        </div>
+        <div class="filter-grid">
+          <label>出發地
+            <select id="fOrigin"><option value="">全部出發地</option></select>
+          </label>
+          <label>目的地
+            <select id="fDest"><option value="">全部目的地</option></select>
+          </label>
+          <label>航空公司
+            <select id="fAirline"><option value="">全部航空</option></select>
+          </label>
+          <label>出發月份
+            <select id="fMonth"><option value="">全部月份</option></select>
+          </label>
+          <label>來源社群
+            <select id="fGroup"><option value="">全部社群</option></select>
+          </label>
+          <label>最高預算 (NT$)
+            <input type="number" id="fMaxPrice" placeholder="例如 10000" step="500" min="0" />
+          </label>
+          <label>排序方式
+            <select id="fSort">
+              <option value="post_desc">最新張貼</option>
+              <option value="price_asc">價格由低到高</option>
+              <option value="depart_asc">出發日由近到遠</option>
+              <option value="lead_asc">距出發天數最近</option>
+            </select>
+          </label>
+          <label>關鍵字搜尋
+            <input type="text" id="fQuery" placeholder="航班、春節、行李..." />
+          </label>
+        </div>
+        <div class="filter-footer">
+          <span id="dealResultCount">顯示 0 筆</span>
+          <button class="btn-link" id="btnResetFilters">重設篩選條件</button>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>張貼時間</th>
+                <th>航線</th>
+                <th>航空 / 天數</th>
+                <th>出發日期</th>
+                <th>距出發</th>
+                <th class="num">價格 (TWD)</th>
+                <th>餘位 / 行李</th>
+                <th>來源社群</th>
+                <th>原文</th>
+              </tr>
+            </thead>
+            <tbody id="dealsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Lead-Time Price Decay Analysis -->
+    <section id="tab-decay" class="tab-panel">
+      <div class="card verdict-card" id="verdictCard">
+        <div class="verdict-title">💡 核心結論：機票是否越接近出發日越便宜？</div>
+        <div class="verdict-body" id="verdictText">資料分析中...</div>
+      </div>
+
+      <div class="chart-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>距出發日天數 vs 價格指數曲線</h3>
+              <p class="card-desc">100% = 該航線歷史中位價，數值越低代表越接近出發時折價越深（消除航線距離價差）</p>
+            </div>
+            <select id="decayRouteSelect" class="mini-select">
+              <option value="__ALL__">全航線標準化指數</option>
+            </select>
+          </div>
+          <div id="chartLeadBuckets" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>距出發天數 × 清艙票價散點分佈</h3>
+              <p class="card-desc">橫軸為發文當下距離出發的天數（越往左越臨近出發），滑鼠移入看細節</p>
+            </div>
+          </div>
+          <div id="chartLeadScatter" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>同航線・同出發日「實際降價追蹤榜」</h3>
+            <p class="card-desc">追蹤同一班出發日被多次張貼的價格變化（點擊任一列可檢視逐日降價軌跡圖）</p>
+          </div>
+          <div class="chip-row compact">
+            <button class="chip-sm active" data-dropfilter="dropped">只看降價</button>
+            <button class="chip-sm" data-dropfilter="all">全部多次追蹤</button>
+            <button class="chip-sm" data-dropfilter="rose">看漲價</button>
+          </div>
+        </div>
+
+        <div class="drop-split">
+          <div class="table-wrap drop-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>航線</th>
+                  <th>出發日</th>
+                  <th>追蹤變化 (距出發)</th>
+                  <th class="num">首報價</th>
+                  <th class="num">最新價</th>
+                  <th class="num">漲跌金額</th>
+                  <th class="num">幅度</th>
+                </tr>
+              </thead>
+              <tbody id="dropsTbody"></tbody>
+            </table>
+          </div>
+          <div class="drop-detail-panel">
+            <h4 id="dropDetailTitle">點選左側任一班次檢視降價軌跡</h4>
+            <div id="chartDropHistory" class="chart-box-sm"></div>
+            <div id="dropDetailTimeline" class="timeline-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Route Price Trends -->
+    <section id="tab-routes" class="tab-panel">
+      <div class="route-layout">
+        <div class="card route-list-card">
+          <h3>各航線清艙行情總覽（純機票）</h3>
+          <p class="card-desc">點選航線查看每日最低／平均價趨勢</p>
+          <div id="routeList" class="route-list"></div>
+        </div>
+        <div class="card route-chart-card">
+          <div class="card-header">
+            <div>
+              <h3 id="routeTrendTitle">請選擇航線</h3>
+              <p class="card-desc" id="routeTrendMeta">--</p>
+            </div>
+          </div>
+          <div id="chartRouteTrend" class="chart-box-lg"></div>
+          <div class="route-kpis" id="routeKpis"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: System Logs & Review Queue -->
+    <section id="tab-system" class="tab-panel">
+      <div class="chart-grid-2">
+        <div class="card">
+          <h3>最近抓取與排程紀錄</h3>
+          <p class="card-desc">每日 00:00 由 Windows 工作排程器自動執行並同步至 GitHub Pages</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>執行時間</th>
+                  <th>模式</th>
+                  <th>狀態</th>
+                  <th class="num">社群數</th>
+                  <th class="num">新貼文</th>
+                  <th class="num">新票價</th>
+                </tr>
+              </thead>
+              <tbody id="logsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>待檢視貼文區（解析異常備份）</h3>
+          <p class="card-desc">若小編改用全新格式導致無法自動拆欄位，原文會保留在此供檢查補規則</p>
+          <div id="reviewList" class="review-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Original Post Modal -->
+  <div id="postModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">貼文詳細資訊</h3>
+        <button class="modal-close" id="modalClose">✕</button>
+      </div>
+      <div class="modal-meta" id="modalMeta"></div>
+      <pre class="modal-raw" id="modalRaw"></pre>
+    </div>
+  </div>
+
+  <!-- Backfill Config Modal (Local mode only) -->
+  <div id="backfillModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>⏪ 安全回抓歷史訊息</h3>
+        <button class="modal-close" id="bfClose">✕</button>
+      </div>
+      <p class="card-desc" style="margin-bottom:14px;">
+        程式將溫和向上捲動兩個 LINE 社群視窗並讀取歷史文章，完成後自動捲回底部並還原滑鼠游標。執行期間請暫停移動滑鼠約 20～40 秒。
+      </p>
+      <div class="form-stack">
+        <label>目標回溯天數
+          <input type="number" id="bfDays" value="30" min="3" max="120" />
+        </label>
+        <label>最大捲動輪數（安全上限）
+          <input type="number" id="bfRounds" value="16" min="3" max="50" />
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="bfPush" checked />
+          回抓完成後自動同步推送到 GitHub Pages
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="bfCancel">取消</button>
+        <button class="btn btn-primary" id="bfStart">開始安全回抓</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

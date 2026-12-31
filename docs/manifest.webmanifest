@@ -1,0 +1,35 @@
+{
+  "id": "/flight-deal-tracker/",
+  "name": "清艙機票雷達｜價格趨勢與降價分析",
+  "short_name": "清艙機票雷達",
+  "description": "每日自動追蹤 LINE 社群清艙機票最新促銷、航線價格趨勢與距出發日降價幅度",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "zh-Hant",
+  "categories": ["travel", "finance", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

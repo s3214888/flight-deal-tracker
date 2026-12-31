@@ -1,0 +1,11 @@
+# Local runtime databases, logs, secrets, and cleartext exports stay strictly on this PC
+/data/
+docs/data/dashboard.json
+*.db
+*.db-journal
+*.db-wal
+/logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
